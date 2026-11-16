@@ -7,9 +7,12 @@ import '../../../core/constants/app_colors.dart';
 import '../controllers/home_controller.dart';
 import '../../pdf_reader/views/pdf_reader_view.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../core/services/pdf_password_service.dart';
+import 'package:pdf_manipulator/pdf_manipulator.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 class AllPdfsView extends StatelessWidget {
-  const AllPdfsView({super.key});
+   AllPdfsView({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +156,7 @@ Obx(
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          childAspectRatio: 0.85,
+          childAspectRatio: 0.64,
         ),
         itemBuilder: (context, index) {
           final file = files[index];
@@ -208,11 +211,11 @@ Widget _buildPdfCard(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(
-                        Icons.picture_as_pdf,
-                        color: Colors.red,
-                        size: 48,
-                      ),
+                     SizedBox(
+  height: 100,
+  width: double.infinity,
+  child: _PdfThumbnail(filePath: file.path),
+),
                       const SizedBox(height: 12),
                       Text(
                         fileName,
@@ -247,11 +250,11 @@ Widget _buildPdfCard(
           )
         : ListTile(
             contentPadding: const EdgeInsets.all(12),
-            leading: const Icon(
-              Icons.picture_as_pdf,
-              color: Colors.red,
-              size: 35,
-            ),
+leading: SizedBox(
+  width: 60,
+  height: 75,
+  child: _PdfThumbnail(filePath: file.path),
+),
             title: Text(
               fileName,
               maxLines: 1,
@@ -268,6 +271,76 @@ Widget _buildPdfCard(
             },
           ),
   );
+}
+final PdfPasswordService _passwordService = PdfPasswordService();
+
+Future<void> _handlePasswordAction(
+  File file,
+  String action,
+) async {
+  try {
+    final isProtected =
+        await _passwordService.isPasswordProtected(file);
+
+    if (action == 'remove_password' && !isProtected) {
+      Get.snackbar('Information', 'This PDF has no password.');
+      return;
+    }
+
+    final result = await Get.dialog<Map<String, String>>(
+      PdfPasswordDialog(
+        isProtected: isProtected,
+        isRemoving: action == 'remove_password',
+      ),
+    );
+
+    if (result == null) return;
+
+    Get.dialog(
+      const Center(child: CircularProgressIndicator()),
+      barrierDismissible: false,
+    );
+
+    try {
+      if (action == 'remove_password') {
+        await _passwordService.removePassword(
+          file: file,
+          currentPassword: result['current']!,
+        );
+      } else {
+        await _passwordService.setPassword(
+          file: file,
+          currentPassword: result['current'],
+          newPassword: result['new']!,
+        );
+        await _passwordService.debugPasswordStatus(file);
+      }
+
+      Get.back();
+
+      Get.snackbar(
+        'Success',
+        action == 'remove_password'
+            ? 'PDF password removed successfully.'
+            : 'PDF password set successfully.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } catch (e) {
+      Get.back();
+
+      Get.snackbar(
+        'Password Error',
+        e is PdfWrongPassword
+            ? 'Current password is incorrect.'
+            : e is PdfPasswordRequired
+                ? 'Current PDF password is required.'
+                : e.toString(),
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+  } catch (e) {
+    Get.snackbar('Error', e.toString());
+  }
 }
   
   Widget _pdfMenu(File file, HomeController controller) {
@@ -347,41 +420,191 @@ Widget _buildPdfCard(
           );
         }
       }
+      if (value == 'set_password') {
+  await _handlePasswordAction(file, 'set_password');
+}
+
+if (value == 'remove_password') {
+  await _handlePasswordAction(file, 'remove_password');
+}
     },
     itemBuilder: (context) => const [
-      PopupMenuItem(
-        value: 'rename',
-        child: Row(
-          children: [
-            Icon(Icons.edit_outlined),
-            SizedBox(width: 10),
-            Text('Rename'),
-          ],
-        ),
-      ),
-      PopupMenuItem(
-        value: 'delete',
-        child: Row(
-          children: [
-            Icon(Icons.delete_outline, color: Colors.red),
-            SizedBox(width: 10),
-            Text('Delete'),
-          ],
-        ),
-      ),
-      PopupMenuItem(
-        value: 'share',
-        child: Row(
-          children: [
-            Icon(Icons.share_outlined),
-            SizedBox(width: 10),
-            Text('Share'),
-          ],
-        ),
-      ),
-    ],
+  PopupMenuItem(
+    value: 'rename',
+    child: Row(
+      children: [
+        Icon(Icons.edit_outlined),
+        SizedBox(width: 10),
+        Text('Rename'),
+      ],
+    ),
+  ),
+  PopupMenuItem(
+    value: 'delete',
+    child: Row(
+      children: [
+        Icon(Icons.delete_outline, color: Colors.red),
+        SizedBox(width: 10),
+        Text('Delete'),
+      ],
+    ),
+  ),
+  PopupMenuItem(
+    value: 'share',
+    child: Row(
+      children: [
+        Icon(Icons.share_outlined),
+        SizedBox(width: 10),
+        Text('Share'),
+      ],
+    ),
+  ),
+  PopupMenuItem(
+    value: 'set_password',
+    child: Row(
+      children: [
+        Icon(Icons.lock_outline),
+        SizedBox(width: 10),
+        Text('Set / Change Password'),
+      ],
+    ),
+  ),
+  PopupMenuItem(
+    value: 'remove_password',
+    child: Row(
+      children: [
+        Icon(Icons.lock_open_outlined),
+        SizedBox(width: 10),
+        Text('Remove Password'),
+      ],
+    ),
+  ),
+],
   );
+  
 }
+}
+
+class PdfPasswordDialog extends StatefulWidget {
+  final bool isProtected;
+  final bool isRemoving;
+
+  const PdfPasswordDialog({
+    super.key,
+    required this.isProtected,
+    required this.isRemoving,
+  });
+
+  @override
+  State<PdfPasswordDialog> createState() =>
+      _PdfPasswordDialogState();
+}
+
+class _PdfPasswordDialogState extends State<PdfPasswordDialog> {
+  final currentController = TextEditingController();
+  final newController = TextEditingController();
+  final confirmController = TextEditingController();
+
+  @override
+  void dispose() {
+    currentController.dispose();
+    newController.dispose();
+    confirmController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        widget.isRemoving
+            ? 'Remove PDF Password'
+            : widget.isProtected
+                ? 'Change PDF Password'
+                : 'Set PDF Password',
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (widget.isProtected) ...[
+              TextField(
+                controller: currentController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Current Password',
+                  prefixIcon: Icon(Icons.lock_outline),
+                ),
+              ),
+              const SizedBox(height: 15),
+            ],
+            if (!widget.isRemoving) ...[
+              TextField(
+                controller: newController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'New Password',
+                  prefixIcon: Icon(Icons.password),
+                ),
+              ),
+              const SizedBox(height: 15),
+              TextField(
+                controller: confirmController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Confirm Password',
+                  prefixIcon: Icon(Icons.lock_reset),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Get.back(),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            if (widget.isProtected &&
+                currentController.text.isEmpty) {
+              Get.snackbar('Required', 'Enter current password.');
+              return;
+            }
+
+            if (!widget.isRemoving) {
+              if (newController.text.length < 6) {
+                Get.snackbar(
+                  'Invalid Password',
+                  'Password must contain at least 6 characters.',
+                );
+                return;
+              }
+
+              if (newController.text != confirmController.text) {
+                Get.snackbar(
+                  'Password Mismatch',
+                  'Both passwords must match.',
+                );
+                return;
+              }
+            }
+
+            Get.back(
+              result: {
+                'current': currentController.text,
+                'new': newController.text,
+              },
+            );
+          },
+          child: Text(
+            widget.isRemoving ? 'Remove' : 'Save Password',
+          ),
+        ),
+      ],
+    );
+  }
 }
 class RenamePdfDialog extends StatefulWidget {
   final String initialName;
@@ -447,6 +670,64 @@ class _RenamePdfDialogState extends State<RenamePdfDialog> {
           child: const Text('Save'),
         ),
       ],
+    );
+  }
+  
+}
+class _PdfThumbnail extends StatelessWidget {
+  final String filePath;
+
+  const _PdfThumbnail({
+    required this.filePath,
+  });
+
+  Widget _placeholder({bool isLoading = false}) {
+    return Container(
+      color: Colors.grey.shade100,
+      alignment: Alignment.center,
+      child: isLoading
+          ? const SizedBox(
+              height: 24,
+              width: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+              ),
+            )
+          : Icon(
+              Icons.picture_as_pdf,
+              color: Colors.red.shade400,
+              size: 38,
+            ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: PdfDocumentViewBuilder.file(
+        filePath,
+        builder: (context, document) {
+          if (document == null || document.pages.isEmpty) {
+            return _placeholder(isLoading: true);
+          }
+
+          return Container(
+            color: Colors.white,
+            child: PdfPageView(
+              document: document,
+              pageNumber: 1,
+              alignment: Alignment.center,
+            ),
+          );
+        },
+        loadingBuilder: (context) {
+          return _placeholder(isLoading: true);
+        },
+        errorBuilder: (context, error, stackTrace) {
+          return _placeholder();
+        },
+      ),
     );
   }
 }

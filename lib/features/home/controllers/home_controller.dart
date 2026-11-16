@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class HomeController extends GetxController {
   final RxList<File> pdfFiles = <File>[].obs;
@@ -11,12 +12,16 @@ class HomeController extends GetxController {
   final RxString searchQuery = ''.obs;
   final RxString sortBy = 'Newest'.obs;
   final RxBool isGridView = false.obs;
+  final RxSet<String> favoritePaths = <String>{}.obs;
 
-  @override
-  void onInit() {
-    super.onInit();
-    loadPdfFiles();
-  }
+static const String favoritesKey = 'favorite_pdf_paths';
+
+ @override
+void onInit() {
+  super.onInit();
+  loadPdfFiles();
+  loadFavorites();
+}
   void toggleView() {
   isGridView.value = !isGridView.value;
 }
@@ -232,6 +237,14 @@ for (final existingFile in existingFiles) {
       snackPosition: SnackPosition.BOTTOM,
     );
   }
+  favoritePaths.remove(file.path);
+
+final prefs = await SharedPreferences.getInstance();
+
+await prefs.setStringList(
+  favoritesKey,
+  favoritePaths.toList(),
+);
 }
 // Get PDF file size
 String getFileSize(File file) {
@@ -304,6 +317,17 @@ Future<void> renamePdf(File file, String newName) async {
       (pdf) => pdf.path == file.path,
     );
 
+if (favoritePaths.contains(file.path)) {
+  favoritePaths.remove(file.path);
+  favoritePaths.add(renamedFile.path);
+
+  final prefs = await SharedPreferences.getInstance();
+
+  await prefs.setStringList(
+    favoritesKey,
+    favoritePaths.toList(),
+  );
+}
     pdfFiles.add(renamedFile);
 
     Get.snackbar(
@@ -320,5 +344,43 @@ Future<void> renamePdf(File file, String newName) async {
       snackPosition: SnackPosition.BOTTOM,
     );
   }
+
+}
+// Load saved favorites
+Future<void> loadFavorites() async {
+  final prefs = await SharedPreferences.getInstance();
+
+  final savedFavorites =
+      prefs.getStringList(favoritesKey) ?? [];
+
+  favoritePaths.assignAll(savedFavorites);
+}
+
+// Check whether PDF is favorite
+bool isFavorite(File file) {
+  return favoritePaths.contains(file.path);
+}
+
+// Toggle favorite
+Future<void> toggleFavorite(File file) async {
+  final prefs = await SharedPreferences.getInstance();
+
+  if (favoritePaths.contains(file.path)) {
+    favoritePaths.remove(file.path);
+  } else {
+    favoritePaths.add(file.path);
+  }
+
+  await prefs.setStringList(
+    favoritesKey,
+    favoritePaths.toList(),
+  );
+}
+
+// Get favorite PDFs
+List<File> get favoritePdfFiles {
+  return pdfFiles
+      .where((file) => favoritePaths.contains(file.path))
+      .toList();
 }
 }

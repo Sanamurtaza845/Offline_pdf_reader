@@ -78,25 +78,25 @@ class _PdfReaderViewState extends State<PdfReaderView> {
     }
   }
 
- @override
-void initState() {
-  super.initState();
+  @override
+  void initState() {
+    super.initState();
 
-  pdfController = PdfViewerController();
-
-  pdfDocumentRef = PdfDocumentRefFile(
-    widget.filePath,
-    passwordProvider: _requestPdfPassword,
-    firstAttemptByEmptyPassword: false,
-    key: PdfDocumentRefKey(
+    pdfController = PdfViewerController();
+    pdfDocumentRef = PdfDocumentRefFile(
       widget.filePath,
-      ['password_reader', DateTime.now().microsecondsSinceEpoch],
-    ),
-  );
+      passwordProvider: _requestPdfPassword,
+      firstAttemptByEmptyPassword: true,
+      key: PdfDocumentRefKey(
+        widget.filePath,
+        ['password_reader', DateTime.now().microsecondsSinceEpoch],
+      ),
+    );
 
-  _recordReadingHistory();
-  _loadBookmarks();
-}
+    _recordReadingHistory();
+    _loadBookmarks();
+  }
+
   @override
   void dispose() {
     pageNumberController.dispose();
@@ -259,27 +259,20 @@ void initState() {
     );
   }
 
- Future<String?> _requestPdfPassword() async {
-  debugPrint('PDF PASSWORD PROVIDER CALLED');
+  Future<String?> _requestPdfPassword() async {
+    _passwordAttemptCount++;
 
-  _passwordAttemptCount++;
-
-  final password = await showDialog<String>(
-    context: context,
-    useRootNavigator: true,
-    barrierDismissible: false,
-    builder: (dialogContext) {
-      return PdfPasswordDialog(
-        attemptCount: _passwordAttemptCount,
-      );
-    },
-  );
-
-  debugPrint('PASSWORD DIALOG RESULT: ${password == null ? "NULL" : "PASSWORD ENTERED"}');
-
-  // Never return null to pdfrx.
-  return password?.isNotEmpty == true ? password : '';
-}
+    return showDialog<String>(
+      context: context,
+      useRootNavigator: true,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return PdfPasswordDialog(
+          attemptCount: _passwordAttemptCount,
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -327,9 +320,9 @@ void initState() {
         children: [
           Positioned.fill(
             child: PdfViewer(
-  pdfDocumentRef,
-  controller: pdfController,
-  params: PdfViewerParams(
+              pdfDocumentRef,
+              controller: pdfController,
+              params: PdfViewerParams(
                 onViewerReady: (document, controller) {
                   if (mounted) {
                     setState(() {

@@ -32,6 +32,7 @@ class _PdfReaderViewState extends State<PdfReaderView> {
   bool isSearching = false;
 
   int _passwordAttemptCount = 0;
+  bool _passwordCancelled = false;
 
   final TextEditingController pageNumberController = TextEditingController();
 
@@ -867,30 +868,35 @@ navigator.pop(true);
     );
   }
 
-  Future<String?> _requestPdfPassword() async {
-    _passwordAttemptCount++;
+Future<String?> _requestPdfPassword() async {
+  _passwordAttemptCount++;
 
-    final password = await showDialog<String>(
-      context: context,
-      useRootNavigator: true,
-      barrierDismissible: false,
-      builder: (dialogContext) {
-        return PdfPasswordDialog(attemptCount: _passwordAttemptCount);
-      },
-    );
+  final password = await showDialog<String>(
+    context: context,
+    useRootNavigator: true,
+    barrierDismissible: false,
+    builder: (dialogContext) {
+      return PdfPasswordDialog(
+        attemptCount: _passwordAttemptCount,
+      );
+    },
+  );
 
-    // User cancelled the password dialog.
-    if (password == null) {
-      if (mounted) {
-        await Navigator.of(context, rootNavigator: true).maybePop();
+  if (password == null) {
+    _passwordCancelled = true;
+
+    // Close the reader after the cancellation error is suppressed.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
       }
+    });
 
-      return null;
-    }
-
-    return password;
+    return null;
   }
 
+  return password;
+}
   @override
   Widget build(BuildContext context) {
     final fileName = widget.filePath.split(RegExp(r'[/\\]')).last;
@@ -1148,7 +1154,25 @@ navigator.pop(true);
                 pagePaintCallbacks: textSearcher == null
                     ? []
                     : [textSearcher!.pageTextMatchPaintCallback],
+errorBannerBuilder: (context, error, stackTrace, documentRef) {
+  if (_passwordCancelled) {
+    return const SizedBox.shrink();
+  }
 
+  return Center(
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Text(
+        'Unable to open PDF.\n$error',
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 16,
+        ),
+      ),
+    ),
+  );
+},
                 onViewerReady: (document, controller) {
                   if (!mounted) return;
 
@@ -1178,6 +1202,7 @@ navigator.pop(true);
                     });
                   }
                 },
+                
               ),
             ),
           ),

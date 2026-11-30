@@ -8,6 +8,9 @@ import 'package:share_plus/share_plus.dart';
 import 'package:printing/printing.dart';
 import 'package:pdf_manipulator/pdf_manipulator.dart';
 import 'package:pdf_manipulator/io.dart';
+import 'package:get/get.dart';
+
+import '../../home/controllers/home_controller.dart';
 
 class PdfReaderView extends StatefulWidget {
   final String filePath;
@@ -581,10 +584,15 @@ class _PdfReaderViewState extends State<PdfReaderView> {
         return entry;
       }).toList();
 
-      await prefs.setStringList('reading_history', updatedHistory);
+await prefs.setStringList('reading_history', updatedHistory);
 
-      // Open the renamed PDF.
-      navigator.pushReplacement<void, void>(
+// Refresh the shared PDF library after the rename is complete.
+if (Get.isRegistered<HomeController>()) {
+  await Get.find<HomeController>().refreshLibrary();
+}
+
+// Open the renamed PDF.
+navigator.pushReplacement<void, void>(
         MaterialPageRoute(builder: (_) => PdfReaderView(filePath: newPath)),
       );
     } catch (e) {
@@ -706,7 +714,12 @@ class _PdfReaderViewState extends State<PdfReaderView> {
     }
 
     // Return to the previous screen even if metadata cleanup failed.
-    navigator.pop(true);
+    // Refresh the shared PDF library after deletion is complete.
+if (Get.isRegistered<HomeController>()) {
+  await Get.find<HomeController>().refreshLibrary();
+}
+
+navigator.pop(true);
   }
 
   Future<void> _saveReadingPosition(int page) async {
@@ -857,7 +870,7 @@ class _PdfReaderViewState extends State<PdfReaderView> {
   Future<String?> _requestPdfPassword() async {
     _passwordAttemptCount++;
 
-    return showDialog<String>(
+    final password = await showDialog<String>(
       context: context,
       useRootNavigator: true,
       barrierDismissible: false,
@@ -865,11 +878,22 @@ class _PdfReaderViewState extends State<PdfReaderView> {
         return PdfPasswordDialog(attemptCount: _passwordAttemptCount);
       },
     );
+
+    // User cancelled the password dialog.
+    if (password == null) {
+      if (mounted) {
+        await Navigator.of(context, rootNavigator: true).maybePop();
+      }
+
+      return null;
+    }
+
+    return password;
   }
 
   @override
   Widget build(BuildContext context) {
-    final fileName = widget.filePath.split('/').last;
+    final fileName = widget.filePath.split(RegExp(r'[/\\]')).last;
 
     return Scaffold(
       appBar: AppBar(
@@ -918,83 +942,7 @@ class _PdfReaderViewState extends State<PdfReaderView> {
                       ),
                     ),
                   ),
-                                  PopupMenuButton<String>(
-                  tooltip: 'More Options',
-                  icon: const Icon(Icons.more_vert),
-                  onSelected: (value) {
-                    switch (value) {
-                      case 'fit_width':
-                        _fitToWidth();
-                        break;
 
-                      case 'fit_page':
-                        _fitEntirePage();
-                        break;
-
-                      case 'rename':
-                        _renamePdf();
-                        break;
-
-                      case 'info':
-                        _showPdfInfo();
-                        break;
-
-                      case 'delete':
-                        _deletePdf();
-                        break;
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(
-                      value: 'fit_width',
-                      child: ListTile(
-                        leading: Icon(Icons.width_normal),
-                        title: Text('Fit to Width'),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'fit_page',
-                      child: ListTile(
-                        leading: Icon(Icons.fit_screen),
-                        title: Text('Fit Entire Page'),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    const PopupMenuDivider(),
-                    const PopupMenuItem(
-                      value: 'rename',
-                      child: ListTile(
-                        leading: Icon(Icons.drive_file_rename_outline),
-                        title: Text('Rename PDF'),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'info',
-                      child: ListTile(
-                        leading: Icon(Icons.info_outline),
-                        title: Text('PDF Information'),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    const PopupMenuDivider(),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: ListTile(
-                        leading: const Icon(
-                          Icons.delete_outline,
-                          color: Colors.red,
-                        ),
-                        title: const Text(
-                          'Delete PDF',
-                          style: TextStyle(color: Colors.red),
-                        ),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                  ],
-                ),
                 IconButton(
                   onPressed: (textSearcher?.matches.isNotEmpty ?? false)
                       ? _previousSearchMatch
@@ -1113,6 +1061,80 @@ class _PdfReaderViewState extends State<PdfReaderView> {
                   onPressed: _showBookmarks,
                   icon: const Icon(Icons.bookmarks_outlined),
                   tooltip: 'My Bookmarks',
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'More Options',
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'fit_width':
+                        _fitToWidth();
+                        break;
+
+                      case 'fit_page':
+                        _fitEntirePage();
+                        break;
+
+                      case 'rename':
+                        _renamePdf();
+                        break;
+
+                      case 'info':
+                        _showPdfInfo();
+                        break;
+
+                      case 'delete':
+                        _deletePdf();
+                        break;
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: 'fit_width',
+                      child: ListTile(
+                        leading: Icon(Icons.width_normal),
+                        title: Text('Fit to Width'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'fit_page',
+                      child: ListTile(
+                        leading: Icon(Icons.fit_screen),
+                        title: Text('Fit Entire Page'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(
+                      value: 'rename',
+                      child: ListTile(
+                        leading: Icon(Icons.drive_file_rename_outline),
+                        title: Text('Rename PDF'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'info',
+                      child: ListTile(
+                        leading: Icon(Icons.info_outline),
+                        title: Text('PDF Information'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: ListTile(
+                        leading: Icon(Icons.delete_outline, color: Colors.red),
+                        title: Text(
+                          'Delete PDF',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
+                  ],
                 ),
               ],
       ),

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:offline_pdf_reader/features/home/controllers/home_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -12,8 +13,7 @@ class ReadingHistoryView extends StatefulWidget {
   const ReadingHistoryView({super.key});
 
   @override
-  State<ReadingHistoryView> createState() =>
-      _ReadingHistoryViewState();
+  State<ReadingHistoryView> createState() => _ReadingHistoryViewState();
 }
 
 class _ReadingHistoryViewState extends State<ReadingHistoryView> {
@@ -29,8 +29,7 @@ class _ReadingHistoryViewState extends State<ReadingHistoryView> {
   Future<void> loadHistory() async {
     final prefs = await SharedPreferences.getInstance();
 
-    final savedHistory =
-        prefs.getStringList('reading_history') ?? [];
+    final savedHistory = prefs.getStringList('reading_history') ?? [];
 
     final List<Map<String, dynamic>> validHistory = [];
 
@@ -95,10 +94,7 @@ class _ReadingHistoryViewState extends State<ReadingHistoryView> {
           ),
           TextButton(
             onPressed: () => Get.back(result: true),
-            child: const Text(
-              'Clear All',
-              style: TextStyle(color: Colors.red),
-            ),
+            child: const Text('Clear All', style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -165,106 +161,94 @@ class _ReadingHistoryViewState extends State<ReadingHistoryView> {
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : history.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.history,
-                        size: 75,
-                        color: AppColors.grey.withAlpha(120),
-                      ),
-                      const SizedBox(height: 15),
-                      const Text(
-                        'No Reading History',
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.dark,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'PDFs you open will appear here.',
-                        style: TextStyle(
-                          color: AppColors.grey,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.history,
+                    size: 75,
+                    color: AppColors.grey.withAlpha(120),
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: history.length,
-                  itemBuilder: (context, index) {
-                    final entry = history[index];
-                    final file = File(entry['path']);
-                    final fileName =
-                        file.path.split(Platform.pathSeparator).last;
+                  const SizedBox(height: 15),
+                  const Text(
+                    'No Reading History',
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.dark,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'PDFs you open will appear here.',
+                    style: TextStyle(color: AppColors.grey, fontSize: 14),
+                  ),
+                ],
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: history.length,
+              itemBuilder: (context, index) {
+                final entry = history[index];
+                final file = File(entry['path']);
+                final fileName = file.path.split(Platform.pathSeparator).last;
 
-                    return Card(
-                      color: Colors.white,
-                      elevation: 0,
-                      margin: const EdgeInsets.only(bottom: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: const BorderSide(
-                          color: AppColors.border,
-                        ),
+                return Card(
+                  color: Colors.white,
+                  elevation: 0,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: const BorderSide(color: AppColors.border),
+                  ),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.all(12),
+                    leading: Container(
+                      height: 48,
+                      width: 48,
+                      decoration: BoxDecoration(
+                        color: Colors.red.withAlpha(15),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.all(12),
-                        leading: Container(
-                          height: 48,
-                          width: 48,
-                          decoration: BoxDecoration(
-                            color: Colors.red.withAlpha(15),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.picture_as_pdf,
-                            color: Colors.red,
-                            size: 28,
-                          ),
-                        ),
-                        title: Text(
-                          fileName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.dark,
-                          ),
-                        ),
-                        subtitle: Text(
-                          formatDate(
-                            entry['lastOpened'] ?? '',
-                          ),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.grey,
-                          ),
-                        ),
-                        trailing: IconButton(
-                          onPressed: () => removeHistory(index),
-                          icon: const Icon(
-                            Icons.close,
-                            color: Colors.red,
-                          ),
-                          tooltip: 'Remove from History',
-                        ),
-                        onTap: () {
-                          Get.to(
-                            () => PdfReaderView(
-                              filePath: file.path,
-                            ),
-                          )?.then((_) => loadHistory());
-                        },
+                      child: const Icon(
+                        Icons.picture_as_pdf,
+                        color: Colors.red,
+                        size: 28,
                       ),
-                    );
-                  },
-                ),
+                    ),
+                    title: Text(
+                      fileName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.dark,
+                      ),
+                    ),
+                    subtitle: Text(
+                      formatDate(entry['lastOpened'] ?? ''),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.grey,
+                      ),
+                    ),
+                    trailing: IconButton(
+                      onPressed: () => removeHistory(index),
+                      icon: const Icon(Icons.close, color: Colors.red),
+                      tooltip: 'Remove from History',
+                    ),
+                    onTap: () async {
+                      await Get.to(() => PdfReaderView(filePath: file.path));
+
+                      await loadHistory();
+                      await Get.find<HomeController>().refreshLibrary();
+                    },
+                  ),
+                );
+              },
+            ),
     );
   }
 }

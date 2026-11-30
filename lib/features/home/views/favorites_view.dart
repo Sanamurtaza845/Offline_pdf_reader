@@ -18,9 +18,7 @@ class FavoritesView extends StatelessWidget {
       appBar: AppBar(
         title: const Text(
           'Favorite PDFs',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
 
@@ -40,18 +38,13 @@ class FavoritesView extends StatelessWidget {
                 const SizedBox(height: 15),
                 const Text(
                   'No Favorite PDFs',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 const Text(
                   'Your favorite documents will appear here.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.grey,
-                  ),
+                  style: TextStyle(color: AppColors.grey),
                 ),
               ],
             ),
@@ -70,9 +63,7 @@ class FavoritesView extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 12),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(
-                  color: AppColors.border,
-                ),
+                side: const BorderSide(color: AppColors.border),
               ),
               child: ListTile(
                 contentPadding: const EdgeInsets.all(12),
@@ -93,27 +84,20 @@ class FavoritesView extends StatelessWidget {
                   ),
                 ),
 
-                subtitle: Text(
-                  controller.getFileSize(file),
-                ),
+                subtitle: Text(controller.getFileSize(file)),
 
                 trailing: IconButton(
                   onPressed: () {
                     controller.toggleFavorite(file);
                   },
-                  icon: const Icon(
-                    Icons.favorite,
-                    color: Colors.red,
-                  ),
+                  icon: const Icon(Icons.favorite, color: Colors.red),
                   tooltip: 'Remove Favorite',
                 ),
 
-                onTap: () {
-                  Get.to(
-                    () => PdfReaderView(
-                      filePath: file.path,
-                    ),
-                  );
+                onTap: () async {
+                  await Get.to(() => PdfReaderView(filePath: file.path));
+
+                  await controller.refreshLibrary();
                 },
               ),
             );

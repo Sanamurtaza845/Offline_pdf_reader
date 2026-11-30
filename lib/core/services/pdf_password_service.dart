@@ -67,11 +67,7 @@ class PdfPasswordService {
 
       sink = await FileSink.open(tempFile);
 
-      await pdf.resave(
-        input,
-        sink,
-        save: PdfSave.full(encryption: encryption),
-      );
+      await pdf.resave(input, sink, save: PdfSave.full(encryption: encryption));
 
       await sink.close();
       sink = null;
@@ -80,34 +76,32 @@ class PdfPasswordService {
         throw Exception('PDF processing produced an empty file.');
       }
 
-     // Verify the generated PDF before touching the original.
-if (shouldBeEncrypted) {
-  // The new password must successfully open the PDF.
-  await pdf.info(
-    PdfFile(tempFile, password: expectedPassword),
-  );
+      // Verify the generated PDF before touching the original.
+      if (shouldBeEncrypted) {
+        // The new password must successfully open the PDF.
+        await pdf.info(PdfFile(tempFile, password: expectedPassword));
 
-  // Opening without a password must be rejected.
-  var passwordRequired = false;
+        // Opening without a password must be rejected.
+        var passwordRequired = false;
 
-  try {
-    await pdf.info(PdfFile(tempFile));
-  } on PdfPasswordRequired {
-    passwordRequired = true;
-  }
+        try {
+          await pdf.info(PdfFile(tempFile));
+        } on PdfPasswordRequired {
+          passwordRequired = true;
+        }
 
-  if (!passwordRequired) {
-    throw Exception('PDF does not require a password.');
-  }
-} else {
-  // Verify that the PDF opens without a password.
-  final verification = await pdf.info(PdfFile(tempFile));
+        if (!passwordRequired) {
+          throw Exception('PDF does not require a password.');
+        }
+      } else {
+        // Verify that the PDF opens without a password.
+        final verification = await pdf.info(PdfFile(tempFile));
 
-  if (verification.encryption != null &&
-      verification.encryption!.requiresPassword) {
-    throw Exception('Password removal verification failed.');
-  }
-}
+        if (verification.encryption != null &&
+            verification.encryption!.requiresPassword) {
+          throw Exception('Password removal verification failed.');
+        }
+      }
       // Move original to a unique backup.
       await file.rename(backupFile.path);
       originalMoved = true;
@@ -142,35 +136,17 @@ if (shouldBeEncrypted) {
       }
     }
   }
+
   Future<bool> isPasswordProtected(File file) async {
-  final pdf = Pdf();
+    final pdf = Pdf();
 
-  try {
-    final info = await pdf.info(PdfFile(file));
-    return info.encryption?.requiresPassword ?? false;
-  } on PdfPasswordRequired {
-    return true;
-  } finally {
-    await pdf.dispose();
+    try {
+      final info = await pdf.info(PdfFile(file));
+      return info.encryption?.requiresPassword ?? false;
+    } on PdfPasswordRequired {
+      return true;
+    } finally {
+      await pdf.dispose();
+    }
   }
-}
-Future<void> debugPasswordStatus(File file) async {
-  final pdf = Pdf();
-
-  try {
-    final info = await pdf.info(PdfFile(file));
-
-    print('PDF ENCRYPTION: ${info.encryption}');
-    print(
-      'PASSWORD REQUIRED: '
-      '${info.encryption?.requiresPassword ?? false}',
-    );
-  } on PdfPasswordRequired {
-    print('PDF ENCRYPTION: PASSWORD REQUIRED');
-  } catch (e) {
-    print('PDF CHECK ERROR: $e');
-  } finally {
-    await pdf.dispose();
-  }
-}
 }
